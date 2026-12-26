@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Ain’8 Billin’ It</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#060202">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ain’8 Billin’ It">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="lib/icon-180.png">
+<link rel="icon" href="lib/icon-192.png">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#060202;color:#fbeedb;font:500 17px/1.4 system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:100%;max-width:340px;text-align:center;visibility:hidden}
+main.on{visibility:visible}
+img{width:112px;height:112px;border-radius:25px;display:block;margin:0 auto 22px}
+h1{font-size:27px;line-height:1.15;margin:0 0 8px}
+p{margin:0 0 20px;color:#d6b8a2}
+input,button{width:100%;min-height:54px;border-radius:14px;border:0;font:600 18px/1.2 system-ui,sans-serif;text-align:center}
+input{background:#2b0e0f;color:#fbeedb;margin-bottom:10px;padding:0 14px}
+input::placeholder{color:#a98872}
+button{background:#e0301f;color:#fff;cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #fbeedb;outline-offset:3px}
+#bad{min-height:24px;margin:14px 0 0;color:#ff9d8a}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="m">
+<img src="lib/icon-192.png" alt="">
+<div id="first" hidden><h1>Put it on your Home Screen</h1><p>Tap Share, then Add to Home Screen. Open it from there and type the password once.</p><button id="here" type="button">Play in the browser instead</button></div>
+<form id="f" hidden><h1>What’s the password?</h1><p>Once, and then never again.</p><input id="w" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="one word" aria-label="Password"><button id="go">Let me in</button></form>
+<p id="bad" role="status"></p>
+</main>
+<script>
+const $ = i => document.getElementById(i), SALT = '6uXr33xu5DVOUDWFl1/Y8w==', TURNS = 1000000, KEY = 'billin-key', HAVE = 'billin-have', BOX = 'billin-app';
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))), un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const play = () => location.replace('app/index.html' + location.hash);
+const say = t => { $('bad').textContent = t || ''; };
+const door = () => { $('m').className = 'on'; const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), app = navigator.standalone || matchMedia('(display-mode: standalone)').matches; $(ios && !app ? 'first' : 'f').hidden = false; };
+$('here').onclick = () => { $('first').hidden = true; $('f').hidden = false; $('w').focus(); };
+
+// The word makes the key. Capitals and spaces don't matter.
+async function stretch(words) { const t = words.toLowerCase().replace(/[^a-z]+/g, ''), base = await crypto.subtle.importKey('raw', new TextEncoder().encode(t), 'PBKDF2', false, ['deriveBits']); return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: un(SALT), iterations: TURNS }, base, 256); }
+// Unscramble the game and keep it on this phone.
+async function unpack(raw, version) {
+  const r = await fetch('game.bin?' + version, { cache: 'no-store' }); if (!r.ok) throw Error('net'); const all = new Uint8Array(await r.arrayBuffer()), k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  let d; try { d = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, k, all.subarray(12))); } catch (e) { throw Error('key'); }
+  const n = new DataView(d.buffer).getUint32(0), list = JSON.parse(new TextDecoder().decode(d.subarray(4, 4 + n))), c = await caches.open(BOX); let at = 4 + n; const keep = new Set();
+  for (const [name, type, size] of list) { const u = new URL('app/' + name, location.href).href; keep.add(u); await c.put(u, new Response(d.slice(at, at + size), { headers: { 'Content-Type': type, 'Content-Length': size } })); at += size; }
+  for (const q of await c.keys()) if (!keep.has(q.url)) await c.delete(q);
+  localStorage.setItem(HAVE, version);
+}
+async function latest() { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500); try { const r = await fetch('version.txt', { cache: 'no-store', signal: c.signal }); return r.ok ? (await r.text()).trim() : ''; } catch (e) { return ''; } finally { clearTimeout(t); } }
+
+(async () => {
+  if (!('serviceWorker' in navigator) || !window.caches || !(window.crypto && crypto.subtle)) { $('m').className = 'on'; return say('This browser won’t run it. Try a normal tab.'); }
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const have = localStorage.getItem(HAVE), key = localStorage.getItem(KEY), there = have && await (await caches.open(BOX)).match(new URL('app/index.html', location.href).href);
+  if (key) { const v = await latest(); try { if (v && (v !== have || !there)) await unpack(un(key), v); if (v || there) { await navigator.serviceWorker.ready; return play(); } } catch (e) { if (there) { await navigator.serviceWorker.ready; return play(); } if (e.message !== 'key') { $('m').className = 'on'; return say('Needs signal, just this once.'); } localStorage.removeItem(KEY); } if (!v && !there) { $('m').className = 'on'; return say('Needs signal, just this once.'); } }
+  door();
+})();
+$('f').onsubmit = async e => { e.preventDefault(); if (!$('w').value.trim()) return; const b = $('go'); b.disabled = true; b.textContent = 'Hang on'; say(); try { const v = await latest(); if (!v) throw Error('net'); const raw = await stretch($('w').value); await unpack(raw, v); localStorage.setItem(KEY, b64(raw)); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); await navigator.serviceWorker.ready; play(); } catch (x) { say(x.message === 'key' ? 'Nope. Not that.' : x.message === 'net' ? 'No signal. Try again in a sec.' : 'That didn’t work. Try again.'); b.disabled = false; b.textContent = 'Let me in'; } };
+</script>
+</body>
+</html>
