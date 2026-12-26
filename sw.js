@@ -1,5 +1,5 @@
 // Hands the unlocked game back from the phone's own storage, so it opens with no signal.
-const DOOR = 'billin-door', BOX = 'billin-app', FILES = ['./', 'index.html', 'app.webmanifest', 'lib/icon-180.png', 'lib/icon-192.png', 'lib/icon-512.png'];
+const DOOR = 'billin-door', BOX = 'billin-app', FILES = ['./', 'index.html', 'app.webmanifest', 'lib/logo-180.png', 'lib/logo-192.png', 'lib/logo-512.png'];
 addEventListener('install', e => e.waitUntil(caches.open(DOOR).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(clients.claim()));
 addEventListener('fetch', e => {
